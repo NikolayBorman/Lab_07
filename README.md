@@ -290,25 +290,21 @@ Fa0/4            Desg FWD 19        128.4    P2p
 - S1: Fa0/2 является альтернативным и заблокирован на данный момент(Role Altn, Sts BLK), т.к. S1 имеет два пути к корню S3, но STP выбирает с наименьшей стоимостью: Fa0/4= 19 < S1:Fa0/2 + S2:F0/4=19+19=38.
 
 ## Часть 3. Наблюдение за выбором порта по стоимости
-Уменьшаем стоимость на Fa0/2 S1 (Altn), чтобы сделать его более дешёвым, при этом увеличиваем стоимость на Fa0/4:
+Для выполнения задания мне необходимо увеличить стоимость Fa0/4  на корне S3:
 ```cisco
-S1#conf term
-Enter configuration commands, one per line.  End with CNTL/Z.
-S1(config)#interface f0/2
-S1(config-if)#spanning-tree vlan 1 cost 2
-S1(config-if)#exit
-S1(config)#interface f0/4
-S1(config-if)#spanning-tree vlan 1 cost 30
+S3# conf term
+S3(config)# interface f0/4
+S3(config-if)# spanning-tree vlan 1 cost 50
+S3(config-if)# end
 ```
 Ожидаем около 30 секунд и проверяем результат:
 ```cisco
 S1#show spanning-tree 
 VLAN0001
-  Spanning tree enabled protocol ieee
   Root ID    Priority    32769
              Address     0001.430E.7208
-             Cost        21
-             Port        2(FastEthernet0/2)
+             Cost        38
+             Port        2 (FastEthernet0/2)
              Hello Time  2 sec  Max Age 20 sec  Forward Delay 15 sec
 
   Bridge ID  Priority    32769  (priority 32768 sys-id-ext 1)
@@ -318,20 +314,41 @@ VLAN0001
 
 Interface        Role Sts Cost      Prio.Nbr Type
 ---------------- ---- --- --------- -------- --------------------------------
-Fa0/2            Root FWD 2         128.2    P2p
-Fa0/4            Altn BLK 30        128.4    P2p
+Fa0/2            Root FWD 19        128.2    P2p
+Fa0/4            Altn BLK 50        128.4    P2p
 ```
-<img width="604" height="396" alt="image" src="https://github.com/user-attachments/assets/e6748f36-9470-49e1-864e-dcc8eaccc7a0" />
 
-Изменение стоимости порта меняет стоимость пути к корневому коммутатору. Если ранее заблокированный порт становится дешевле, он переводится в FWR, а порт с более высокой стоимостью блокируется.   
 
+Корневым портом на S1 теперь стал Fa0/2 (cost 19), а Fa0/4 (cost 50) перешёл в состояние Alternate (BLK).  
+
+Путь через S2 стал дешевле (19 + 19 = 38), чем прямой путь через Fa0/4 (50). STP перестроил маршрут по более дешевому пути.  
+
+На S2 корневой порт остался Fa0/4 (прямой к S3), так как для S2 путь через S1 был бы дороже (19 + 38 = 57), чем прямой 50.  
+```cisco
+S2#show spanning-tree 
+VLAN0001
+  Spanning tree enabled protocol ieee
+  Root ID    Priority    32769
+             Address     0001.430E.7208
+             Cost        50
+             Port        4 (FastEthernet0/4)
+             Hello Time  2 sec  Max Age 20 sec  Forward Delay 15 sec
+
+  Bridge ID  Priority    32769  (priority 32768 sys-id-ext 1)
+             Address     0002.4AB3.14CB
+             Hello Time  2 sec  Max Age 20 sec  Forward Delay 15 sec
+             Aging Time  20
+
+Interface        Role Sts Cost      Prio.Nbr Type
+---------------- ---- --- --------- -------- --------------------------------
+Fa0/2            Desg FWD 19        128.2    P2p
+Fa0/4            Root FWD 50        128.4    P2p
+```
 Убираем ранее заданные значения стоимости для портов:  
 ```cisco
-S1(config-if)#interface f0/4
-S1(config-if)#no spanning-tree vlan 1 cost 30
-S1(config-if)#exit
-S1(config)#interface f0/2
-S1(config-if)#no spanning-tree vlan 1 cost 2
+S3(config)# interface f0/4
+S3(config-if)# no spanning-tree vlan 1 cost
+S3(config-if)# end
 ```
 ## Часть 4. Наблюдение за выбором порта по приоритету
 Включаем все порты на всех коммутаторах:
